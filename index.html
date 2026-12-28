@@ -3,187 +3,192 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101820">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Omref Chess Analyzer</title>
 
 <style>
-:root {
-  color-scheme: dark;
-  --bg: #101820;
-  --panel: #1b2935;
-  --accent: #75c7a5;
-  --text: #e8edf2;
-  --muted: #9fb0bf;
-}
-
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  padding: 15px;
-  background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, sans-serif;
+  padding: 12px;
+  background: #17191d;
+  color: #eee;
+  font-family: Arial, sans-serif;
 }
 
-header, main {
-  max-width: 900px;
-  margin: auto;
+header {
+  max-width: 1100px;
+  margin: 0 auto 14px;
 }
 
-h1 { font-size: 24px; }
-h2 { font-size: 18px; }
-
-header p, .muted {
-  color: var(--muted);
-}
+h1 { font-size: 23px; margin: 8px 0; }
 
 main {
+  max-width: 1100px;
+  margin: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
 }
 
 .panel {
-  background: var(--panel);
-  padding: 15px;
-  border-radius: 14px;
-  border: 1px solid #304252;
+  background: #24272d;
+  padding: 13px;
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.board-panel {
+  grid-row: span 2;
 }
 
 .board-wrap {
-  display: grid;
-  grid-template-columns: 22px 1fr;
-  gap: 5px;
-  max-width: 520px;
+  width: min(100%, 520px);
   margin: auto;
 }
 
 #board {
+  width: 100%;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 5px;
 }
 
 .square {
+  position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  font-size: clamp(25px, 8vw, 49px);
+  min-width: 0;
+  min-height: 0;
+  font-size: clamp(22px, 7vw, 52px);
   cursor: pointer;
   user-select: none;
 }
 
-.light { background: #e8d9bd; }
-.dark { background: #78917e; }
+.light { background: #ebecd0; }
+.dark { background: #779556; }
 
-.selected {
-  outline: 4px solid #e7c75b;
-  outline-offset: -4px;
+.square.selected {
+  background: #f6f669;
 }
 
-.last {
-  box-shadow: inset 0 0 0 4px #c4a94c;
+.square.last {
+  background: #cdd26a;
 }
 
-.eval {
-  background: #e8edf2;
-  border-radius: 5px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+.square.last.dark {
+  background: #baca45;
 }
 
-#evalBlack {
-  background: #26313a;
-  height: 50%;
-  transition: height .2s;
+.square .piece {
+  position: relative;
+  z-index: 2;
+  line-height: 1;
+}
+
+#board .coordinate {
+  position: absolute;
+  left: 3px;
+  bottom: 2px;
+  font-size: 10px;
+  font-weight: bold;
+  opacity: .7;
 }
 
 .controls {
   display: flex;
+  gap: 7px;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 13px;
-  align-items: center;
+  margin-top: 12px;
 }
 
-button, .file-button {
-  background: #304556;
+button {
+  background: #3b414a;
   color: white;
   border: 0;
-  padding: 11px 14px;
-  border-radius: 9px;
-  font-weight: bold;
+  padding: 10px 13px;
+  border-radius: 7px;
   cursor: pointer;
+  font-size: 14px;
 }
 
-button.primary {
-  background: var(--accent);
-  color: #102019;
-}
-
-button:disabled { opacity: .5; }
-
-input[type=file] { display: none; }
+button:disabled { opacity: .4; }
 
 textarea {
   width: 100%;
-  min-height: 110px;
-  background: var(--bg);
+  min-height: 130px;
+  resize: vertical;
+  background: #17191d;
   color: white;
-  border: 1px solid #415363;
-  border-radius: 9px;
+  border: 1px solid #555;
+  border-radius: 8px;
   padding: 10px;
+  font-family: monospace;
 }
 
-#moves {
-  max-height: 200px;
-  overflow: auto;
-  line-height: 2;
+.primary { background: #4b8b54; }
+
+#status {
+  color: #ccc;
+  font-size: 13px;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+
+#eval {
+  font-size: 18px;
+  font-weight: bold;
+  text-align: center;
+  margin-top: 10px;
+}
+
+#moveList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  max-height: 420px;
+  overflow-y: auto;
 }
 
 .move {
-  display: inline-block;
-  padding: 2px 5px;
-  cursor: pointer;
-  border-radius: 5px;
-}
-
-.move.active {
-  background: var(--accent);
-  color: #102019;
-}
-
-#status {
-  color: var(--muted);
+  background: #30343b;
+  border-radius: 6px;
+  padding: 8px;
   font-size: 13px;
-  margin-top: 10px;
-  overflow-wrap: anywhere;
+  cursor: pointer;
+  min-width: 0;
 }
 
-.best {
-  color: #a8e7c8;
-  font-weight: bold;
-  font-size: 18px;
+.move.active { outline: 2px solid #e5c34b; }
+
+.move strong { display: block; }
+.move small { color: #ccc; }
+
+.best { color: #8bdc86; }
+.excellent { color: #a7d66d; }
+.good { color: #d6d66b; }
+.inaccuracy { color: #e5ad54; }
+.mistake { color: #e47b42; }
+.blunder { color: #f05b5b; }
+.pending { color: #aaa; }
+
+@media (max-width: 850px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  .board-panel { grid-row: auto; }
+  .board-wrap { width: min(100%, 520px); }
 }
 
-#engineResult {
-  line-height: 1.8;
-  overflow-wrap: anywhere;
-}
-
-@media(min-width:720px) {
-  main {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-
-  .board-panel {
-    grid-row: span 2;
-  }
+@media (max-height: 600px) and (orientation: landscape) {
+  body { padding: 6px; }
+  main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .board-panel { grid-row: span 2; }
+  .board-wrap { width: min(100%, calc(100dvh - 150px), 520px); }
+  .panel { padding: 8px; }
 }
 </style>
 </head>
@@ -192,564 +197,360 @@ textarea {
 
 <header>
   <h1>♟ Omref Chess Analyzer</h1>
-  <p>Stockfish 19 Chess Analysis</p>
+  <div>Stockfish 19 · PGN Analysis</div>
 </header>
 
 <main>
 
 <section class="panel board-panel">
-
-  <h2>Satranç tahtası</h2>
-
   <div class="board-wrap">
-    <div class="eval">
-      <div id="evalBlack"></div>
-    </div>
-
     <div id="board"></div>
   </div>
 
+  <div id="eval">Evaluation: --</div>
+
   <div class="controls">
-    <button id="start">|◀</button>
-    <button id="prev">◀</button>
-    <button id="next">▶</button>
-    <button id="end">▶|</button>
-    <button id="flip">Çevir</button>
+    <button id="firstBtn">|◀</button>
+    <button id="prevBtn">◀</button>
+    <button id="nextBtn">▶</button>
+    <button id="lastBtn">▶|</button>
   </div>
 
-  <p id="position" class="muted"></p>
-
+  <div id="positionInfo" style="text-align:center;margin-top:10px;color:#ccc">
+    Starting position
+  </div>
 </section>
 
 <section class="panel">
-
-  <h2>PGN yükle</h2>
-
-  <label class="file-button" for="pgnFile">
-    Dosya seç
-  </label>
-
-  <input type="file" id="pgnFile" accept=".pgn,.txt">
-
-  <p class="muted">Veya PGN metnini yapıştır:</p>
-
-  <textarea id="pgn"
-    placeholder='[Event "My Game"]&#10;1. e4 e5 2. Nf3 Nc6'></textarea>
-
+  <h3>PGN Import</h3>
+  <textarea id="pgn" placeholder="Paste your PGN here..."></textarea>
   <div class="controls">
-    <button class="primary" id="load">Oyunu yükle</button>
-    <button id="analyze">Stockfish ile analiz et</button>
+    <button class="primary" id="loadBtn">Load PGN</button>
+    <button class="primary" id="analyzeBtn">Analyze Game</button>
   </div>
-
-  <div id="status">Motor henüz başlatılmadı.</div>
-
+  <div id="status">Paste a PGN and press Load PGN.</div>
 </section>
 
 <section class="panel">
-
-  <h2>Hamleler</h2>
-  <div id="moves" class="muted">Henüz oyun yüklenmedi.</div>
-
-</section>
-
-<section class="panel">
-
-  <h2>Stockfish değerlendirmesi</h2>
-
-  <div id="engineResult">
-    Henüz analiz yapılmadı.
-  </div>
-
-  <div class="controls">
-    <label for="depth">Derinlik:</label>
-    <b id="depthLabel">12</b>
-    <input type="range" id="depth" min="8" max="20" value="12">
-  </div>
-
+  <h3>Move Analysis</h3>
+  <div id="moveList"></div>
 </section>
 
 </main>
 
 <script type="module">
-
-import { Chess } from
-'https://esm.sh/chess.js@1.4.0';
+import { Chess } from "https://esm.sh/chess.js@1.4.0";
 
 const $ = id => document.getElementById(id);
 
-let game = new Chess();
-let sans = [];
-let index = 0;
-let flipped = false;
-let selected = null;
-let worker = null;
-let engineReady = false;
-let initializing = null;
-let busy = false;
-let analysisListener = null;
-
 const pieces = {
-  w: {
-    k:'♔', q:'♕', r:'♖',
-    b:'♗', n:'♘', p:'♙'
-  },
-  b: {
-    k:'♚', q:'♛', r:'♜',
-    b:'♝', n:'♞', p:'♟'
-  }
+  w: { k:"♔", q:"♕", r:"♖", b:"♗", n:"♘", p:"♙" },
+  b: { k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟" }
 };
 
-// BOARD
+let game = new Chess();
+let positions = [];
+let moves = [];
+let results = [];
+let current = 0;
+let worker = null;
+let workerReady = false;
+let busy = false;
 
-function drawBoard() {
+function makePositions(chess) {
+  const history = chess.history({ verbose: true });
+  const replay = new Chess();
 
-  const boardElement = $('board');
-  boardElement.innerHTML = '';
+  positions = [{
+    fen: replay.fen(),
+    move: null
+  }];
 
-  const board = game.board();
+  moves = [];
 
-  const rows = flipped
-    ? [7,6,5,4,3,2,1,0]
-    : [0,1,2,3,4,5,6,7];
+  for (const move of history) {
+    replay.move(move);
+    moves.push(move);
 
-  const cols = flipped
-    ? [7,6,5,4,3,2,1,0]
-    : [0,1,2,3,4,5,6,7];
+    positions.push({
+      fen: replay.fen(),
+      move
+    });
+  }
 
-  rows.forEach(r => {
+  results = Array(moves.length).fill(null);
+}
 
-    cols.forEach(c => {
+function renderBoard() {
+  const board = new Chess(positions[current].fen);
+  const boardArray = board.board();
+  const lastMove = positions[current].move;
 
-      const square = document.createElement('div');
+  $("board").innerHTML = "";
 
-      square.className =
-        (r+c)%2 ? 'square dark' : 'square light';
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const file = "abcdefgh"[col];
+      const rank = 8 - row;
+      const squareName = file + rank;
+      const piece = boardArray[row][col];
 
-      const piece = board[r][c];
+      const square = document.createElement("div");
+      square.className = "square " +
+        ((row + col) % 2 === 0 ? "light" : "dark");
 
-      if(piece) {
-        square.textContent =
-          pieces[piece.color][piece.type];
+      if (lastMove &&
+          (lastMove.from === squareName || lastMove.to === squareName)) {
+        square.classList.add("last");
       }
 
-      const name = 'abcdefgh'[c] + (8-r);
-
-      if(selected === name) {
-        square.classList.add('selected');
+      if (piece) {
+        const span = document.createElement("span");
+        span.className = "piece";
+        span.textContent = pieces[piece.color][piece.type];
+        square.appendChild(span);
       }
 
-      square.onclick = () => {
-        selected = name;
-        drawBoard();
-      };
+      if (col === 0 || row === 7) {
+        const coordinate = document.createElement("span");
+        coordinate.className = "coordinate";
+        coordinate.textContent = col === 0 ? rank : file;
+        square.appendChild(coordinate);
+      }
 
-      boardElement.appendChild(square);
+      $("board").appendChild(square);
+    }
+  }
 
+  $("positionInfo").textContent =
+    current === 0
+      ? "Starting position"
+      : `Move ${Math.ceil(current / 2)} · ${lastMove.san}`;
+
+  const result = current > 0 ? results[current - 1] : null;
+  $("eval").textContent = result
+    ? `Evaluation: ${result.evalText}`
+    : "Evaluation: --";
+
+  renderMoveList();
+}
+
+function renderMoveList() {
+  const list = $("moveList");
+  list.innerHTML = "";
+
+  for (let i = 0; i < moves.length; i++) {
+    const move = moves[i];
+    const result = results[i];
+
+    const item = document.createElement("div");
+    item.className = "move" + (current === i + 1 ? " active" : "");
+
+    const label = result ? result.label : "Not analyzed";
+    const css = result ? result.css : "pending";
+    const evalText = result ? result.lossText : "";
+
+    item.innerHTML = `
+      <strong>${Math.floor(i / 2) + 1}${i % 2 === 0 ? "." : "..." }
+        ${move.san}</strong>
+      <small class="${css}">${label} ${evalText}</small>
+    `;
+
+    item.addEventListener("click", () => {
+      current = i + 1;
+      renderBoard();
     });
 
-  });
-
-  $('position').textContent =
-    `Hamle ${index} / ${sans.length} · ${
-      game.turn() === 'w' ? 'Beyaz' : 'Siyah'
-    } oynuyor`;
-
+    list.appendChild(item);
+  }
 }
 
-// NAVIGATION
-
-function goToMove(n) {
-
-  index = Math.max(0, Math.min(n, sans.length));
-
-  game = new Chess();
-
-  for(let i=0; i<index; i++) {
-    game.move(sans[i]);
-  }
-
-  selected = null;
-
-  drawBoard();
-  showMoves();
-
+function goTo(index) {
+  current = Math.max(0, Math.min(moves.length, index));
+  renderBoard();
 }
 
-function showMoves() {
+$("firstBtn").onclick = () => goTo(0);
+$("prevBtn").onclick = () => goTo(current - 1);
+$("nextBtn").onclick = () => goTo(current + 1);
+$("lastBtn").onclick = () => goTo(moves.length);
 
-  const container = $('moves');
-  container.innerHTML = '';
-
-  if(!sans.length) {
-    container.textContent = 'Henüz oyun yüklenmedi.';
-    return;
-  }
-
-  sans.forEach((move, i) => {
-
-    if(i % 2 === 0) {
-      const number = document.createElement('b');
-      number.textContent = `${Math.floor(i/2)+1}. `;
-      container.appendChild(number);
-    }
-
-    const span = document.createElement('span');
-
-    span.className =
-      'move' + (i === index-1 ? ' active' : '');
-
-    span.textContent = move;
-
-    span.onclick = () => goToMove(i+1);
-
-    container.appendChild(span);
-    container.appendChild(document.createTextNode(' '));
-
-  });
-
-}
-
-$('start').onclick = () => goToMove(0);
-$('prev').onclick = () => goToMove(index-1);
-$('next').onclick = () => goToMove(index+1);
-$('end').onclick = () => goToMove(sans.length);
-
-$('flip').onclick = () => {
-  flipped = !flipped;
-  drawBoard();
-};
-
-// PGN
-
-$('pgnFile').onchange = async e => {
-
-  const file = e.target.files[0];
-
-  if(file) {
-    $('pgn').value = await file.text();
-  }
-
-};
-
-$('load').onclick = () => {
-
+$("loadBtn").onclick = () => {
   try {
+    const chess = new Chess();
+    chess.loadPgn($("pgn").value);
 
-    const imported = new Chess();
+    game = chess;
+    makePositions(chess);
+    current = 0;
+    renderBoard();
 
-    imported.loadPgn($('pgn').value);
-
-    const history = imported.history();
-
-    if(!history.length) {
-      throw new Error('PGN içinde hamle bulunamadı.');
-    }
-
-    sans = history;
-
-    goToMove(0);
-
-    $('status').textContent =
-      `${sans.length} yarım hamle yüklendi.`;
-
-    $('engineResult').textContent =
-      'Analiz için Stockfish düğmesine bas.';
-
-  } catch(error) {
-
-    $('status').textContent =
-      'PGN hatası: ' + error.message;
-
+    $("status").textContent =
+      `Loaded ${moves.length} half-moves. Ready to analyze.`;
+  } catch (error) {
+    $("status").textContent = "PGN error: " + error.message;
   }
-
 };
 
-// STOCKFISH 19
-
-function getWorker() {
-
-  if(worker) return worker;
-
-  const workerURL = new URL(
-    './engine/stockfish-19-lite-single.js',
-    document.baseURI
-  );
-
-  worker = new Worker(workerURL);
-
-  return worker;
-
-}
-
-function initializeEngine() {
-
-  if(engineReady) return Promise.resolve();
-
-  if(initializing) return initializing;
-
-  initializing = new Promise((resolve, reject) => {
-
-    const w = getWorker();
-
-    const timeout = setTimeout(() => {
-      reject(new Error('Stockfish başlatılamadı. Motor dosyalarını kontrol et.'));
-    }, 45000);
-
-    const listener = event => {
-
-      const message = String(event.data);
-
-      if(message.includes('uciok')) {
-        w.postMessage('isready');
-      }
-
-      if(message.includes('readyok')) {
-
-        clearTimeout(timeout);
-
-        engineReady = true;
-
-        $('status').textContent =
-          'Stockfish 19 hazır.';
-
-        resolve();
-
-      }
-
-      if(message.startsWith('id name')) {
-        $('status').textContent = message;
-      }
-
-    };
-
-    w.addEventListener('message', listener);
-
-    w.postMessage('uci');
-
-  }).catch(error => {
-
-    initializing = null;
-    throw error;
-
-  });
-
-  return initializing;
-
-}
-
-// ANALYSIS
-
-function getPositionAtIndex() {
-
-  const position = new Chess();
-
-  for(let i=0; i<index; i++) {
-    position.move(sans[i]);
-  }
-
-  return position;
-
-}
-
-function analyzePosition(fen, depth) {
-
+function waitForLine(pattern, timeout = 30000) {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      worker.removeEventListener("message", handler);
+      reject(new Error("Stockfish response timeout"));
+    }, timeout);
 
-    const w = getWorker();
-
-    let lastScore = null;
-
-    const timeout = setTimeout(() => {
-
-      w.removeEventListener('message', listener);
-
-      reject(new Error('Motor yanıt vermedi.'));
-
-    }, 120000);
-
-    const listener = event => {
-
+    function handler(event) {
       const line = String(event.data);
 
-      const cp = line.match(/score cp (-?\d+)/);
-      const mate = line.match(/score mate (-?\d+)/);
-
-      if(cp) {
-        lastScore = {
-          type: 'cp',
-          value: Number(cp[1])
-        };
+      if (pattern.test(line)) {
+        clearTimeout(timer);
+        worker.removeEventListener("message", handler);
+        resolve(line);
       }
+    }
 
-      if(mate) {
-        lastScore = {
-          type: 'mate',
-          value: Number(mate[1])
-        };
-      }
-
-      const best = line.match(
-        /bestmove ([a-h][1-8][a-h][1-8][qrbn]?)/
-      );
-
-      if(best) {
-
-        clearTimeout(timeout);
-
-        w.removeEventListener('message', listener);
-
-        resolve({
-          bestMove: best[1],
-          score: lastScore
-        });
-
-      }
-
-    };
-
-    w.addEventListener('message', listener);
-
-    w.postMessage('position fen ' + fen);
-    w.postMessage('go depth ' + depth);
-
+    worker.addEventListener("message", handler);
   });
+}
 
+async function sendAndWait(command, pattern, timeout) {
+  const promise = waitForLine(pattern, timeout);
+  worker.postMessage(command);
+  return await promise;
+}
+
+async function startEngine() {
+  if (worker && workerReady) return;
+
+  $("status").textContent = "Starting Stockfish 19...";
+
+  const url = new URL("./engine/stockfish-19-lite-single.js", document.baseURI);
+  worker = new Worker(url);
+
+  await sendAndWait("uci", /^uciok/);
+  await sendAndWait("isready", /^readyok/);
+
+  workerReady = true;
+}
+
+function readScore(lines) {
+  let score = null;
+
+  for (const line of lines) {
+    const match = line.match(/score (cp|mate) (-?\d+)/);
+
+    if (match) {
+      const value = Number(match[2]);
+
+      score = match[1] === "cp"
+        ? value
+        : Math.sign(value || 1) * (100000 - Math.abs(value) * 100);
+    }
+  }
+
+  return score;
+}
+
+async function evaluateFen(fen) {
+  const lines = [];
+
+  const handler = event => {
+    const line = String(event.data);
+    if (line.startsWith("info ") && line.includes(" score ")) {
+      lines.push(line);
+    }
+  };
+
+  worker.addEventListener("message", handler);
+
+  try {
+    await sendAndWait(
+      `position fen ${fen}`,
+      /^readyok/,
+      1000
+    ).catch(() => {});
+
+    const bestMovePromise = waitForLine(/^bestmove /, 60000);
+    worker.postMessage("go depth 12");
+
+    await bestMovePromise;
+
+    const score = readScore(lines);
+    if (score === null) throw new Error("Engine score unavailable");
+
+    return score;
+  } finally {
+    worker.removeEventListener("message", handler);
+  }
+}
+
+function classify(loss) {
+  if (loss <= 10) return ["Best", "best"];
+  if (loss <= 25) return ["Excellent", "excellent"];
+  if (loss <= 50) return ["Good", "good"];
+  if (loss <= 100) return ["Inaccuracy", "inaccuracy"];
+  if (loss <= 200) return ["Mistake", "mistake"];
+  return ["Blunder", "blunder"];
 }
 
 function formatScore(score) {
-
-  if(!score) return 'Değerlendirme alınamadı.';
-
-  if(score.type === 'mate') {
-
-    return `Mat ${score.value}`;
-
+  if (Math.abs(score) >= 99000) {
+    return score > 0 ? "+M" : "-M";
   }
 
-  return (score.value / 100).toFixed(2) + ' piyon';
-
+  return (score / 100).toFixed(2);
 }
 
-function moveToSAN(fen, uci) {
-
-  try {
-
-    const position = new Chess(fen);
-
-    const move = position.move({
-      from: uci.substring(0,2),
-      to: uci.substring(2,4),
-      promotion: uci[4] || 'q'
-    });
-
-    return move ? move.san : uci;
-
-  } catch {
-    return uci;
-  }
-
-}
-
-async function runAnalysis() {
-
-  if(!sans.length) {
-
-    $('status').textContent =
-      'Önce bir PGN oyunu yükle.';
-
+async function analyzeGame() {
+  if (!moves.length) {
+    $("status").textContent = "Load a PGN first.";
     return;
-
   }
 
-  if(busy) return;
-
+  if (busy) return;
   busy = true;
-  $('analyze').disabled = true;
-
-  $('engineResult').textContent =
-    'Stockfish hazırlanıyor...';
+  $("analyzeBtn").disabled = true;
 
   try {
+    await startEngine();
 
-    await initializeEngine();
+    for (let i = 0; i < moves.length; i++) {
+      if (results[i]) continue;
 
-    const position = getPositionAtIndex();
+      $("status").textContent =
+        `Analyzing move ${i + 1}/${moves.length}...`;
 
-    const fen = position.fen();
+      const before = await evaluateFen(positions[i].fen);
+      const after = await evaluateFen(positions[i + 1].fen);
 
-    const depth = Number($('depth').value);
+      // Both scores are from the side-to-move perspective.
+      const loss = Math.max(0, before + after);
+      const [label, css] = classify(loss);
 
-    $('status').textContent =
-      'Pozisyon analiz ediliyor...';
+      results[i] = {
+        label,
+        css,
+        loss,
+        lossText: `(-${(loss / 100).toFixed(2)})`,
+        evalText: formatScore(-after)
+      };
 
-    const result = await analyzePosition(fen, depth);
-
-    const san = moveToSAN(fen, result.bestMove);
-
-    $('engineResult').innerHTML = `
-      <p>Motor: <b>Stockfish 19</b></p>
-      <p>Derinlik: <b>${depth}</b></p>
-      <p>Değerlendirme:
-        <b>${formatScore(result.score)}</b>
-      </p>
-      <p class="best">
-        En iyi hamle: ${san}
-      </p>
-      <p class="muted">
-        UCI: ${result.bestMove}
-      </p>
-    `;
-
-    $('status').textContent =
-      'Analiz tamamlandı.';
-
-    const score = result.score;
-
-    if(score && score.type === 'cp') {
-
-      const whiteScore =
-        position.turn() === 'w'
-          ? score.value
-          : -score.value;
-
-      const blackHeight = Math.max(
-        0,
-        Math.min(100, 50 - whiteScore / 20)
-      );
-
-      $('evalBlack').style.height =
-        blackHeight + '%';
-
+      renderBoard();
     }
 
-  } catch(error) {
-
-    $('status').textContent =
-      'Analiz hatası: ' + error.message;
-
-    $('engineResult').textContent =
-      'Motor yüklenemedi. engine klasöründeki JS ve WASM dosyalarını kontrol et.';
-
+    $("status").textContent =
+      "Analysis complete. All moves have been evaluated.";
+  } catch (error) {
+    $("status").textContent = "Analysis error: " + error.message;
   } finally {
-
     busy = false;
-    $('analyze').disabled = false;
-
+    $("analyzeBtn").disabled = false;
   }
-
 }
 
-$('analyze').onclick = runAnalysis;
+$("analyzeBtn").onclick = analyzeGame;
 
-$('depth').oninput = e => {
-  $('depthLabel').textContent = e.target.value;
-};
-
-// INITIALIZATION
-
-drawBoard();
-
+renderBoard();
 </script>
-
 </body>
 </html>
