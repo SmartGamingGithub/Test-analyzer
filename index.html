@@ -1,556 +1,255 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Omref Chess Analyzer</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OMREF Satranç Analiz</title>
 <style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  padding: 12px;
-  background: #17191d;
-  color: #eee;
-  font-family: Arial, sans-serif;
-}
-
-header {
-  max-width: 1100px;
-  margin: 0 auto 14px;
-}
-
-h1 { font-size: 23px; margin: 8px 0; }
-
-main {
-  max-width: 1100px;
-  margin: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
-}
-
-.panel {
-  background: #24272d;
-  padding: 13px;
-  border-radius: 12px;
-  min-width: 0;
-}
-
-.board-panel {
-  grid-row: span 2;
-}
-
-.board-wrap {
-  width: min(100%, 520px);
-  margin: auto;
-}
-
-#board {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 5px;
-}
-
-.square {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  min-width: 0;
-  min-height: 0;
-  font-size: clamp(22px, 7vw, 52px);
-  cursor: pointer;
-  user-select: none;
-}
-
-.light { background: #ebecd0; }
-.dark { background: #779556; }
-
-.square.selected {
-  background: #f6f669;
-}
-
-.square.last {
-  background: #cdd26a;
-}
-
-.square.last.dark {
-  background: #baca45;
-}
-
-.square .piece {
-  position: relative;
-  z-index: 2;
-  line-height: 1;
-}
-
-#board .coordinate {
-  position: absolute;
-  left: 3px;
-  bottom: 2px;
-  font-size: 10px;
-  font-weight: bold;
-  opacity: .7;
-}
-
-.controls {
-  display: flex;
-  gap: 7px;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-
-button {
-  background: #3b414a;
-  color: white;
-  border: 0;
-  padding: 10px 13px;
-  border-radius: 7px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-button:disabled { opacity: .4; }
-
-textarea {
-  width: 100%;
-  min-height: 130px;
-  resize: vertical;
-  background: #17191d;
-  color: white;
-  border: 1px solid #555;
-  border-radius: 8px;
-  padding: 10px;
-  font-family: monospace;
-}
-
-.primary { background: #4b8b54; }
-
-#status {
-  color: #ccc;
-  font-size: 13px;
-  margin-top: 10px;
-  line-height: 1.5;
-}
-
-#eval {
-  font-size: 18px;
-  font-weight: bold;
-  text-align: center;
-  margin-top: 10px;
-}
-
-#moveList {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-  max-height: 420px;
-  overflow-y: auto;
-}
-
-.move {
-  background: #30343b;
-  border-radius: 6px;
-  padding: 8px;
-  font-size: 13px;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.move.active { outline: 2px solid #e5c34b; }
-
-.move strong { display: block; }
-.move small { color: #ccc; }
-
-.best { color: #8bdc86; }
-.excellent { color: #a7d66d; }
-.good { color: #d6d66b; }
-.inaccuracy { color: #e5ad54; }
-.mistake { color: #e47b42; }
-.blunder { color: #f05b5b; }
-.pending { color: #aaa; }
-
-@media (max-width: 850px) {
-  main { grid-template-columns: minmax(0, 1fr); }
-  .board-panel { grid-row: auto; }
-  .board-wrap { width: min(100%, 520px); }
-}
-
-@media (max-height: 600px) and (orientation: landscape) {
-  body { padding: 6px; }
-  main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .board-panel { grid-row: span 2; }
-  .board-wrap { width: min(100%, calc(100dvh - 150px), 520px); }
-  .panel { padding: 8px; }
-}
+:root{--bg:#18231f;--panel:#22312b;--text:#eef2e6;--muted:#a3b3a8;--light:#e6e2c8;--dark:#587a62;--accent:#f2b84b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,sans-serif}
+main{display:flex;flex-wrap:wrap;gap:16px;max-width:1000px;margin:auto;padding:12px}
+h1{font:600 22px Georgia,serif;margin:0 0 8px}
+.left{width:min(100%,82vh,560px)}
+.right{flex:1;min-width:280px}
+.wrap{position:relative;aspect-ratio:1}
+#board{display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);width:100%;height:100%}
+.sq{border:0;padding:0;background:var(--light);font-size:min(9vw,9vh,56px);line-height:1;cursor:pointer}
+.sq.d{background:var(--dark)}
+.sq.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.sq.b{color:#111}
+.sq.last{box-shadow:inset 0 0 0 99px #f2d24b66}
+.sq.sel{box-shadow:inset 0 0 0 4px var(--accent)}
+.sq.to{background-image:radial-gradient(#0006 18%,transparent 20%)}
+svg{position:absolute;inset:0;pointer-events:none}
+button,select,textarea,input[type=file]{font:inherit;color:inherit}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.ctl button,select{background:var(--panel);border:1px solid #4b6356;border-radius:6px;padding:9px 12px}
+button:disabled{opacity:.4}
+textarea{width:100%;height:80px;background:var(--panel);border:1px solid #4b6356;border-radius:6px;padding:8px}
+#info{background:var(--panel);border-radius:6px;padding:10px;min-height:70px}
+#moves{max-height:240px;overflow:auto;display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+#moves button{background:none;border:0;padding:4px 6px;border-radius:4px}
+#moves button.on{background:#4b6356}
+.q2{color:#f2d24b}.q3{color:#ff9f43}.q4{color:#ff6b6b}.q0{color:#7ee08a}
+small{color:var(--muted)}
 </style>
 </head>
-
 <body>
-
-<header>
-  <h1>♟ Omref Chess Analyzer</h1>
-  <div>Stockfish 19 · PGN Analysis</div>
-</header>
-
 <main>
-
-<section class="panel board-panel">
-  <div class="board-wrap">
-    <div id="board"></div>
-  </div>
-
-  <div id="eval">Evaluation: --</div>
-
-  <div class="controls">
-    <button id="firstBtn">|◀</button>
-    <button id="prevBtn">◀</button>
-    <button id="nextBtn">▶</button>
-    <button id="lastBtn">▶|</button>
-  </div>
-
-  <div id="positionInfo" style="text-align:center;margin-top:10px;color:#ccc">
-    Starting position
+<section class="left">
+  <h1>OMREF Satranç Analiz</h1>
+  <div class="wrap"><div id="board"></div><svg id="arrow" viewBox="0 0 8 8"></svg></div>
+  <div class="ctl">
+    <button id="first">⏮</button><button id="prev">◀</button><button id="next">▶</button><button id="end">⏭</button>
+    <button id="flip">Tahtayı çevir</button>
   </div>
 </section>
-
-<section class="panel">
-  <h3>PGN Import</h3>
-  <textarea id="pgn" placeholder="Paste your PGN here..."></textarea>
-  <div class="controls">
-    <button class="primary" id="loadBtn">Load PGN</button>
-    <button class="primary" id="analyzeBtn">Analyze Game</button>
+<section class="right">
+  <div class="ctl">
+    <select id="mode"><option value="free">Analiz tahtası</option><option value="white">Bota karşı: beyazım</option><option value="black">Bota karşı: siyahım</option></select>
+    <select id="level"><option value="0">Bot: kolay</option><option value="6">Bot: orta</option><option value="12">Bot: zor</option><option value="20">Bot: tam güç</option></select>
+    <button id="new">Yeni oyun</button>
   </div>
-  <div id="status">Paste a PGN and press Load PGN.</div>
+  <label class="ctl"><input type="checkbox" id="hint" checked> En iyi hamleyi göster</label>
+  <div id="info">Motor yükleniyor…</div>
+  <div class="ctl"><button id="review">Oyunu incele</button></div>
+  <div id="moves"></div>
+  <p><small>PGN yapıştır veya dosya seç</small></p>
+  <textarea id="pgn"></textarea>
+  <div class="ctl"><button id="load">PGN yükle</button><input type="file" id="file" accept=".pgn,.txt"></div>
 </section>
-
-<section class="panel">
-  <h3>Move Analysis</h3>
-  <div id="moveList"></div>
-</section>
-
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const ENGINE='engine/stockfish-19-lite-single.js';
+const GLYPH={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
+let startFen=new Chess().fen(),moves=[],ply=0,sel=null,flipped=false,best=null,marks=[],summary='',gen=0,reviewing=false;
 
-<script type="module">
-import { Chess } from "https://esm.sh/chess.js@1.4.0";
+// Eski service worker eski sayfayı göstermesin
+if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r&&r.unregister()).catch(()=>{});
 
-const $ = id => document.getElementById(id);
-
-const pieces = {
-  w: { k:"♔", q:"♕", r:"♖", b:"♗", n:"♘", p:"♙" },
-  b: { k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟" }
-};
-
-let game = new Chess();
-let positions = [];
-let moves = [];
-let results = [];
-let current = 0;
-let worker = null;
-let workerReady = false;
-let busy = false;
-
-function makePositions(chess) {
-  const history = chess.history({ verbose: true });
-  const replay = new Chess();
-
-  positions = [{
-    fen: replay.fen(),
-    move: null
-  }];
-
-  moves = [];
-
-  for (const move of history) {
-    replay.move(move);
-    moves.push(move);
-
-    positions.push({
-      fen: replay.fen(),
-      move
-    });
-  }
-
-  results = Array(moves.length).fill(null);
-}
-
-function renderBoard() {
-  const board = new Chess(positions[current].fen);
-  const boardArray = board.board();
-  const lastMove = positions[current].move;
-
-  $("board").innerHTML = "";
-
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 8; col++) {
-      const file = "abcdefgh"[col];
-      const rank = 8 - row;
-      const squareName = file + rank;
-      const piece = boardArray[row][col];
-
-      const square = document.createElement("div");
-      square.className = "square " +
-        ((row + col) % 2 === 0 ? "light" : "dark");
-
-      if (lastMove &&
-          (lastMove.from === squareName || lastMove.to === squareName)) {
-        square.classList.add("last");
-      }
-
-      if (piece) {
-        const span = document.createElement("span");
-        span.className = "piece";
-        span.textContent = pieces[piece.color][piece.type];
-        square.appendChild(span);
-      }
-
-      if (col === 0 || row === 7) {
-        const coordinate = document.createElement("span");
-        coordinate.className = "coordinate";
-        coordinate.textContent = col === 0 ? rank : file;
-        square.appendChild(coordinate);
-      }
-
-      $("board").appendChild(square);
-    }
-  }
-
-  $("positionInfo").textContent =
-    current === 0
-      ? "Starting position"
-      : `Move ${Math.ceil(current / 2)} · ${lastMove.san}`;
-
-  const result = current > 0 ? results[current - 1] : null;
-  $("eval").textContent = result
-    ? `Evaluation: ${result.evalText}`
-    : "Evaluation: --";
-
-  renderMoveList();
-}
-
-function renderMoveList() {
-  const list = $("moveList");
-  list.innerHTML = "";
-
-  for (let i = 0; i < moves.length; i++) {
-    const move = moves[i];
-    const result = results[i];
-
-    const item = document.createElement("div");
-    item.className = "move" + (current === i + 1 ? " active" : "");
-
-    const label = result ? result.label : "Not analyzed";
-    const css = result ? result.css : "pending";
-    const evalText = result ? result.lossText : "";
-
-    item.innerHTML = `
-      <strong>${Math.floor(i / 2) + 1}${i % 2 === 0 ? "." : "..." }
-        ${move.san}</strong>
-      <small class="${css}">${label} ${evalText}</small>
-    `;
-
-    item.addEventListener("click", () => {
-      current = i + 1;
-      renderBoard();
-    });
-
-    list.appendChild(item);
-  }
-}
-
-function goTo(index) {
-  current = Math.max(0, Math.min(moves.length, index));
-  renderBoard();
-}
-
-$("firstBtn").onclick = () => goTo(0);
-$("prevBtn").onclick = () => goTo(current - 1);
-$("nextBtn").onclick = () => goTo(current + 1);
-$("lastBtn").onclick = () => goTo(moves.length);
-
-$("loadBtn").onclick = () => {
-  try {
-    const chess = new Chess();
-    chess.loadPgn($("pgn").value);
-
-    game = chess;
-    makePositions(chess);
-    current = 0;
-    renderBoard();
-
-    $("status").textContent =
-      `Loaded ${moves.length} half-moves. Ready to analyze.`;
-  } catch (error) {
-    $("status").textContent = "PGN error: " + error.message;
-  }
-};
-
-function waitForLine(pattern, timeout = 30000) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      worker.removeEventListener("message", handler);
-      reject(new Error("Stockfish response timeout"));
-    }, timeout);
-
-    function handler(event) {
-      const line = String(event.data);
-
-      if (pattern.test(line)) {
-        clearTimeout(timer);
-        worker.removeEventListener("message", handler);
-        resolve(line);
-      }
-    }
-
-    worker.addEventListener("message", handler);
-  });
-}
-
-async function sendAndWait(command, pattern, timeout) {
-  const promise = waitForLine(pattern, timeout);
-  worker.postMessage(command);
-  return await promise;
-}
-
-async function startEngine() {
-  if (worker && workerReady) return;
-
-  $("status").textContent = "Starting Stockfish 19...";
-
-  const url = new URL("./engine/stockfish-19-lite-single.js", document.baseURI);
-  worker = new Worker(url);
-
-  await sendAndWait("uci", /^uciok/);
-  await sendAndWait("isready", /^readyok/);
-
-  workerReady = true;
-}
-
-function readScore(lines) {
-  let score = null;
-
-  for (const line of lines) {
-    const match = line.match(/score (cp|mate) (-?\d+)/);
-
-    if (match) {
-      const value = Number(match[2]);
-
-      score = match[1] === "cp"
-        ? value
-        : Math.sign(value || 1) * (100000 - Math.abs(value) * 100);
-    }
-  }
-
-  return score;
-}
-
-async function evaluateFen(fen) {
-  const lines = [];
-
-  const handler = event => {
-    const line = String(event.data);
-    if (line.startsWith("info ") && line.includes(" score ")) {
-      lines.push(line);
+// --- Motor (UCI) ---
+let engine,job=null,chain=Promise.resolve(),readyDone;
+const ready=new Promise(r=>readyDone=r);
+function fail(){$('info').textContent='Motor açılamadı. engine klasöründe .js ve .wasm dosyalarının olduğunu ve sayfayı GitHub Pages adresinden açtığını kontrol et.'}
+try{
+  engine=new Worker(ENGINE);
+  engine.onerror=fail;
+  engine.onmessage=e=>{
+    const s=String(e.data);
+    if(s==='uciok')engine.postMessage('isready');
+    else if(s==='readyok')readyDone();
+    else if(job&&s.startsWith('info')&&s.includes(' score ')&&!s.includes('bound')){
+      const m=s.match(/score (cp|mate) (-?\d+)/);
+      if(m)job.score={type:m[1],v:+m[2]};
+    }else if(job&&s.startsWith('bestmove')){
+      const j=job;job=null;j.done({best:s.split(' ')[1],score:j.score});
     }
   };
+  engine.postMessage('uci');
+}catch(e){fail()}
 
-  worker.addEventListener("message", handler);
+// Aramalar sırayla çalışır; eskiyen istek atlanır
+function search(fen,depth,skill,token){
+  const p=chain.then(async()=>{
+    await ready;
+    if(token!==gen)return null;
+    return new Promise(done=>{
+      job={done,score:{type:'cp',v:0}};
+      engine.postMessage('setoption name Skill Level value '+skill);
+      engine.postMessage('position fen '+fen);
+      engine.postMessage('go depth '+depth);
+    });
+  });
+  chain=p;return p;
+}
+function cancel(){gen++;best=null;reviewing=false;if(job)engine.postMessage('stop')}
 
-  try {
-    await sendAndWait(
-      `position fen ${fen}`,
-      /^readyok/,
-      1000
-    ).catch(() => {});
+// --- Oyun ---
+function gameAt(n){const g=new Chess(startFen);moves.slice(0,n).forEach(m=>g.move(m));return g}
+const botTurn=g=>$('mode').value!=='free'&&g.turn()!==$('mode').value[0]&&!g.game_over();
+// Puanı beyaz açısından santipiyona çevir
+function white(score,turn){
+  let v=score.type==='mate'?(score.v>0?1:-1)*(10000-Math.abs(score.v)):score.v;
+  return turn==='w'?v:-v;
+}
+const fmt=v=>Math.abs(v)>9000?(v>0?'Beyaz':'Siyah')+' mat ediyor':(v>0?'+':'')+(v/100).toFixed(2);
+function san(g,uci){
+  const m=new Chess(g.fen()).move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
+  return m?m.san:uci;
+}
+const over=g=>g.in_checkmate()?'Mat! '+(g.turn()==='w'?'Siyah':'Beyaz')+' kazandı.':'Berabere.';
 
-    const bestMovePromise = waitForLine(/^bestmove /, 60000);
-    worker.postMessage("go depth 12");
-
-    await bestMovePromise;
-
-    const score = readScore(lines);
-    if (score === null) throw new Error("Engine score unavailable");
-
-    return score;
-  } finally {
-    worker.removeEventListener("message", handler);
+async function update(){
+  cancel();sel=null;
+  const token=gen,g=gameAt(ply);
+  draw();
+  if(g.game_over()){$('info').textContent=over(g);return}
+  if(botTurn(g)&&ply===moves.length){
+    $('info').textContent='Bot düşünüyor…';
+    const r=await search(g.fen(),12,+$('level').value,token);
+    if(!r||token!==gen)return;
+    moves.push({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});
+    moves[ply].san=san(g,r.best);ply++;update();return;
   }
+  if(!$('hint').checked){$('info').textContent='Sıra '+(g.turn()==='w'?'beyazda.':'siyahta.');return}
+  $('info').textContent='Hesaplanıyor…';
+  const r=await search(g.fen(),15,20,token);
+  if(!r||token!==gen)return;
+  best=r.best;draw();
+  $('info').textContent='En iyi hamle: '+san(g,best)+'  |  Değerlendirme: '+fmt(white(r.score,g.turn()));
 }
 
-function classify(loss) {
-  if (loss <= 10) return ["Best", "best"];
-  if (loss <= 25) return ["Excellent", "excellent"];
-  if (loss <= 50) return ["Good", "good"];
-  if (loss <= 100) return ["Inaccuracy", "inaccuracy"];
-  if (loss <= 200) return ["Mistake", "mistake"];
-  return ["Blunder", "blunder"];
+function play(from,to){
+  const g=gameAt(ply),p=g.get(from);
+  let promotion;
+  if(p.type==='p'&&/[18]$/.test(to)){
+    const c=(prompt('Terfi: v (vezir), k (kale), f (fil), a (at)','v')||'v').toLowerCase();
+    promotion={v:'q',k:'r',f:'b',a:'n'}[c]||'q';
+  }
+  const m=g.move({from,to,promotion});
+  if(!m)return;
+  moves=moves.slice(0,ply);moves.push({from,to,promotion,san:m.san});ply++;
+  marks=[];summary='';update();
 }
 
-function formatScore(score) {
-  if (Math.abs(score) >= 99000) {
-    return score > 0 ? "+M" : "-M";
-  }
-
-  return (score / 100).toFixed(2);
+function tap(sq){
+  if(reviewing)return;
+  const g=gameAt(ply);
+  if(botTurn(g)&&ply===moves.length)return;
+  const p=g.get(sq);
+  if(sel&&g.moves({square:sel,verbose:true}).some(m=>m.to===sq))return play(sel,sq);
+  sel=p&&p.color===g.turn()?sq:null;draw();
 }
 
-async function analyzeGame() {
-  if (!moves.length) {
-    $("status").textContent = "Load a PGN first.";
-    return;
+function xy(s){let x=s.charCodeAt(0)-97,y=8-+s[1];if(flipped){x=7-x;y=7-y}return[x+.5,y+.5]}
+function draw(){
+  const g=gameAt(ply),last=moves[ply-1],targets=sel?g.moves({square:sel,verbose:true}).map(m=>m.to):[];
+  $('board').textContent='';
+  for(let i=0;i<64;i++){
+    const k=flipped?63-i:i,r=Math.floor(k/8),f=k%8,s='abcdefgh'[f]+(8-r),p=g.get(s),b=document.createElement('button');
+    b.className='sq'+((r+f)%2?' d':'')+(p?' '+p.color:'')+(last&&(last.from===s||last.to===s)?' last':'')+(sel===s?' sel':'')+(targets.includes(s)?' to':'');
+    b.textContent=p?GLYPH[p.type]+'\uFE0E':'';
+    b.setAttribute('aria-label',s);
+    b.onclick=()=>tap(s);
+    $('board').append(b);
   }
+  $('arrow').innerHTML='';
+  if(best&&$('hint').checked){
+    const[a,b]=xy(best),[c,d]=xy(best.slice(2,4));
+    $('arrow').innerHTML=`<g stroke="#e07a10" fill="#e07a10" opacity=".8"><line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke-width=".16" stroke-linecap="round"/><circle cx="${c}" cy="${d}" r=".22"/></g>`;
+  }
+  $('moves').textContent='';
+  moves.forEach((m,i)=>{
+    const b=document.createElement('button'),q=marks[i];
+    b.textContent=(i%2?'':(i/2+1)+'. ')+m.san+(q?q.sign:'');
+    b.className=(q?'q'+q.q:'')+(i===ply-1?' on':'');
+    b.onclick=()=>go(i+1);
+    $('moves').append(b);
+  });
+}
+function go(n){
+  if(reviewing)cancel();
+  ply=Math.max(0,Math.min(moves.length,n));
+  // Geçmişe bakarken bot oynamasın
+  update().then(()=>{if(marks[ply-1])$('info').textContent=marks[ply-1].text});
+  if(marks[ply-1])$('info').textContent=marks[ply-1].text;
+}
 
-  if (busy) return;
-  busy = true;
-  $("analyzeBtn").disabled = true;
-
-  try {
-    await startEngine();
-
-    for (let i = 0; i < moves.length; i++) {
-      if (results[i]) continue;
-
-      $("status").textContent =
-        `Analyzing move ${i + 1}/${moves.length}...`;
-
-      const before = await evaluateFen(positions[i].fen);
-      const after = await evaluateFen(positions[i + 1].fen);
-
-      // Both scores are from the side-to-move perspective.
-      const loss = Math.max(0, before + after);
-      const [label, css] = classify(loss);
-
-      results[i] = {
-        label,
-        css,
-        loss,
-        lossText: `(-${(loss / 100).toFixed(2)})`,
-        evalText: formatScore(-after)
-      };
-
-      renderBoard();
+// --- İnceleme ---
+const winPct=v=>100/(1+Math.exp(-0.00368208*v));
+async function review(){
+  if(!moves.length){$('info').textContent='Önce bir oyun oyna veya PGN yükle.';return}
+  cancel();reviewing=true;marks=[];best=null;
+  const token=gen,evals=[];
+  for(let i=0;i<=moves.length;i++){
+    $('info').textContent=`İnceleniyor: ${i}/${moves.length}`;
+    const g=gameAt(i);
+    if(g.game_over())evals.push({v:g.in_checkmate()?(g.turn()==='w'?-10000:10000):0});
+    else{
+      const r=await search(g.fen(),13,20,token);
+      if(!r||token!==gen)return;
+      evals.push({v:white(r.score,g.turn()),best:r.best});
     }
-
-    $("status").textContent =
-      "Analysis complete. All moves have been evaluated.";
-  } catch (error) {
-    $("status").textContent = "Analysis error: " + error.message;
-  } finally {
-    busy = false;
-    $("analyzeBtn").disabled = false;
   }
+  const acc={w:[],b:[]};
+  moves.forEach((m,i)=>{
+    const g=gameAt(i),side=g.turn(),dir=side==='w'?1:-1,e=evals[i];
+    const isBest=e.best===m.from+m.to+(m.promotion||'');
+    const drop=isBest?0:Math.max(0,winPct(e.v*dir)-winPct(evals[i+1].v*dir));
+    const [q,sign,name]=isBest?[0,'★','En iyi hamle']:drop<5?[1,'','İyi hamle']:drop<10?[2,'?!','Küçük hata']:drop<20?[3,'?','Hata']:[4,'??','Büyük hata'];
+    acc[side].push(Math.max(0,Math.min(100,103.17*Math.exp(-0.04354*drop)-3.17)));
+    marks[i]={q,sign,text:`${m.san}: ${name}. Değerlendirme ${fmt(evals[i+1].v)}`+(isBest?'':`. En iyisi ${san(g,e.best)} idi`)};
+  });
+  const avg=a=>a.length?(a.reduce((x,y)=>x+y)/a.length).toFixed(1):'-';
+  summary=`İnceleme bitti. Yaklaşık doğruluk: beyaz %${avg(acc.w)}, siyah %${avg(acc.b)}. Ayrıntı için hamleye dokun.`;
+  reviewing=false;draw();$('info').textContent=summary;
 }
 
-$("analyzeBtn").onclick = analyzeGame;
+function reset(){cancel();startFen=new Chess().fen();moves=[];ply=0;marks=[];flipped=$('mode').value==='black';update()}
+function loadPgn(){
+  const g=new Chess();
+  if(!g.load_pgn($('pgn').value.trim(),{sloppy:true})||!g.history().length){$('info').textContent='PGN okunamadı. Metnin tamamını yapıştırdığından emin ol.';return}
+  cancel();
+  startFen=g.header().FEN||new Chess().fen();
+  moves=g.history({verbose:true}).map(m=>({from:m.from,to:m.to,promotion:m.promotion,san:m.san}));
+  ply=0;marks=[];$('mode').value='free';update();
+}
 
-renderBoard();
+$('new').onclick=$('mode').onchange=reset;
+$('hint').onchange=()=>{if(!reviewing)update()};
+$('review').onclick=review;
+$('load').onclick=loadPgn;
+$('file').onchange=async e=>{const f=e.target.files[0];if(f){$('pgn').value=await f.text();loadPgn()}};
+$('first').onclick=()=>go(0);
+$('prev').onclick=()=>go(ply-1);
+$('next').onclick=()=>go(ply+1);
+$('end').onclick=()=>go(moves.length);
+$('flip').onclick=()=>{flipped=!flipped;draw()};
+draw();
+ready.then(()=>{if(!reviewing)update()});
 </script>
 </body>
 </html>
