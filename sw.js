@@ -1,3 +1,9 @@
-const CACHE="omref-chess-v1";
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["./","./index.html","./manifest.webmanifest"]))));
-self.addEventListener("fetch",e=>{if(e.request.url.startsWith(self.location.origin))e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));});
+// Eski önbelleği siler ve service worker'ı kaldırır
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", e => e.waitUntil((async () => {
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(k => k.startsWith("omref-chess")).map(k => caches.delete(k)));
+  await self.registration.unregister();
+  const pages = await self.clients.matchAll({ type: "window" });
+  pages.forEach(p => p.navigate(p.url));
+})()));
