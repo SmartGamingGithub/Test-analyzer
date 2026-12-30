@@ -33,6 +33,13 @@ textarea{width:100%;height:80px;background:var(--panel);border:1px solid #4b6356
 #moves button.on{background:#4b6356}
 .q2{color:#f2d24b}.q3{color:#ff9f43}.q4{color:#ff6b6b}.q0{color:#7ee08a}
 small{color:var(--muted)}
+#bar{position:relative;height:22px;background:#111;border-radius:4px;overflow:hidden;margin-bottom:6px}
+#fill{position:absolute;inset:0 auto 0 0;width:50%;background:#eee;transition:width .3s}
+#barText{position:absolute;left:50%;transform:translateX(-50%);font-size:13px;line-height:22px;background:#000a;color:#fff;padding:0 8px;border-radius:4px}
+#report table{width:100%;border-collapse:collapse;margin-top:8px}
+#report td,#report th{padding:3px 6px;text-align:center;border-bottom:1px solid #4b6356}
+#report svg{position:static;width:100%;height:90px;background:#111;margin-top:8px;pointer-events:auto}
+#games button{display:block;width:100%;text-align:left;margin-top:4px}
 #lines div{background:var(--panel);border-radius:6px;padding:8px 10px;margin-top:4px}
 #lines div:first-child{border-left:4px solid #e07a10;font-weight:700}
 </style>
@@ -41,6 +48,7 @@ small{color:var(--muted)}
 <main>
 <section class="left">
   <h1>OMREF Satranç Analiz</h1>
+  <div id="bar"><i id="fill"></i><span id="barText">0.00</span></div>
   <div class="wrap"><div id="board"></div><svg id="arrow" viewBox="0 0 8 8"></svg></div>
   <div class="ctl">
     <button id="first">⏮</button><button id="prev">◀</button><button id="next">▶</button><button id="end">⏭</button>
@@ -62,7 +70,10 @@ small{color:var(--muted)}
   <div id="info">Motor yükleniyor…</div>
   <div id="lines"></div>
   <div class="ctl"><button id="review">Oyunu incele</button></div>
+  <div id="report"></div>
   <div id="moves"></div>
+  <div class="ctl"><input id="user" placeholder="chess.com kullanıcı adı" autocapitalize="off" style="background:var(--panel);border:1px solid #4b6356;border-radius:6px;padding:9px;font:inherit;color:inherit"><button id="fetch">Oyunlarımı getir</button></div>
+  <div class="ctl" id="games"></div>
   <p><small>PGN yapıştır veya dosya seç</small></p>
   <textarea id="pgn"></textarea>
   <div class="ctl"><button id="load">PGN yükle</button><input type="file" id="file" accept=".pgn,.txt"></div>
@@ -73,7 +84,7 @@ small{color:var(--muted)}
 const $=id=>document.getElementById(id);
 const ENGINE='engine/stockfish-19-lite-single.js';
 const GLYPH={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
-let startFen=new Chess().fen(),moves=[],ply=0,sel=null,flipped=false,best=null,top3=[],marks=[],summary='',gen=0,reviewing=false;
+let startFen=new Chess().fen(),moves=[],ply=0,sel=null,flipped=false,best=null,top3=[],marks=[],evalList=[],summary='',gen=0,reviewing=false;
 
 // Eski service worker eski sayfayı göstermesin
 if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r&&r.unregister()).catch(()=>{});
@@ -167,7 +178,7 @@ async function update(){
   cancel();sel=null;
   const token=gen,g=gameAt(ply);
   draw();
-  if(g.game_over()){$('info').textContent=over(g);return}
+  if(g.game_over()){$('info').textContent=over(g);setBar(g.in_checkmate()?(g.turn()==='w'?-10000:10000):0);return}
   if(botTurn(g)&&ply===moves.length){
     $('info').textContent='Bot düşünüyor…';
     const r=await search(g.fen(),16,+$('level').value,token);
@@ -179,6 +190,7 @@ async function update(){
   $('info').textContent='Hesaplanıyor…';
   const show=lines=>{
     top3=lines.filter(Boolean);best=top3[0].move;draw();
+    setBar(white(top3[0].score,g.turn()));
     $('lines').textContent='';
     top3.forEach((l,i)=>{
       const d=document.createElement('div');
@@ -213,7 +225,12 @@ function tap(sq){
 }
 
 function xy(s){let x=s.charCodeAt(0)-97,y=8-+s[1];if(flipped){x=7-x;y=7-y}return[x+.5,y+.5]}
+function setBar(v){
+  $('fill').style.width=winPct(v)+'%';$('barText').textContent=fmt(v);
+}
 function draw(){
+  if(!marks.length){evalList=[];$('report').textContent=''}
+  else if(evalList[ply])setBar(evalList[ply].v);
   const g=gameAt(ply),last=moves[ply-1],targets=sel?g.moves({square:sel,verbose:true}).map(m=>m.to):[];
   $('board').textContent='';
   for(let i=0;i<64;i++){
@@ -273,7 +290,50 @@ async function review(){
   });
   const avg=a=>a.length?(a.reduce((x,y)=>x+y)/a.length).toFixed(1):'-';
   summary=`İnceleme bitti. Yaklaşık doğruluk: beyaz %${avg(acc.w)}, siyah %${avg(acc.b)}. Ayrıntı için hamleye dokun.`;
-  reviewing=false;draw();$('info').textContent=summary;
+  reviewing=false;evalList=evals;draw();$('info').textContent=summary;
+  report(acc);
+}
+
+function report(acc){
+  const names=['★ En iyi','İyi','?! Küçük hata','? Hata','?? Büyük hata'];
+  const count=(q,side)=>marks.filter((m,i)=>m.q===q&&gameAt(i).turn()===side).length;
+  const n=moves.length,pts=evalList.map((e,i)=>(i/n*300).toFixed(1)+','+(100-winPct(e.v)).toFixed(1)).join(' ');
+  $('report').innerHTML='<table><tr><th></th><th>Beyaz</th><th>Siyah</th></tr>'+
+    names.map((t,q)=>`<tr><td class="q${q}">${t}</td><td>${count(q,'w')}</td><td>${count(q,'b')}</td></tr>`).join('')+
+    `</table><svg viewBox="0 0 300 100" preserveAspectRatio="none"><polygon fill="#ddd" points="0,100 ${pts} 300,100"/><line x1="0" y1="50" x2="300" y2="50" stroke="#e07a10"/></svg><small>Grafikte beyaz alan büyüdükçe beyaz önde. Dokunarak o hamleye git.</small>`;
+  $('report').querySelector('svg').onclick=e=>{
+    const b=e.currentTarget.getBoundingClientRect();
+    go(Math.round((e.clientX-b.left)/b.width*n));
+  };
+}
+
+// --- chess.com (herkese açık API) ---
+async function getJson(url){
+  const res=await fetch(url);
+  if(!res.ok)throw new Error(res.status);
+  return res.json();
+}
+async function fetchGames(){
+  const u=$('user').value.trim().toLowerCase();
+  if(!u)return;
+  const box=$('games');box.textContent='Yükleniyor…';
+  try{
+    const{archives}=await getJson(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
+    let list=[];
+    for(let i=archives.length-1;i>=0&&list.length<10;i--){
+      const{games}=await getJson(archives[i]);
+      list=list.concat(games.filter(g=>g.rules==='chess'&&g.pgn).reverse());
+    }
+    box.textContent=list.length?'':'Oyun bulunamadı.';
+    list.slice(0,10).forEach(g=>{
+      const b=document.createElement('button'),mine=g.white.username.toLowerCase()===u;
+      const res=(mine?g.white:g.black).result,other=mine?g.black:g.white;
+      const out=res==='win'?'Galibiyet':other.result==='win'?'Mağlubiyet':'Beraberlik';
+      b.textContent=`${new Date(g.end_time*1000).toLocaleDateString('tr-TR')} · ${g.white.username} - ${g.black.username} · ${out}`;
+      b.onclick=()=>{$('pgn').value=g.pgn;flipped=!mine;loadPgn();scrollTo({top:0,behavior:'smooth'})};
+      box.append(b);
+    });
+  }catch(e){box.textContent=e.message==='404'?'Bu kullanıcı bulunamadı.':'Oyunlar alınamadı. İnternetini kontrol edip tekrar dene.'}
 }
 
 function reset(){cancel();startFen=new Chess().fen();moves=[];ply=0;marks=[];flipped=$('mode').value==='black';update()}
@@ -290,6 +350,7 @@ $('new').onclick=$('mode').onchange=reset;
 $('hint').onchange=()=>{if(!reviewing)update()};
 $('review').onclick=review;
 $('load').onclick=loadPgn;
+$('fetch').onclick=fetchGames;
 $('file').onchange=async e=>{const f=e.target.files[0];if(f){$('pgn').value=await f.text();loadPgn()}};
 $('first').onclick=()=>go(0);
 $('prev').onclick=()=>go(ply-1);
