@@ -33,6 +33,8 @@ textarea{width:100%;height:80px;background:var(--panel);border:1px solid #4b6356
 #moves button.on{background:#4b6356}
 .q2{color:#f2d24b}.q3{color:#ff9f43}.q4{color:#ff6b6b}.q0{color:#7ee08a}
 small{color:var(--muted)}
+#lines div{background:var(--panel);border-radius:6px;padding:8px 10px;margin-top:4px}
+#lines div:first-child{border-left:4px solid #e07a10;font-weight:700}
 </style>
 </head>
 <body>
@@ -48,11 +50,12 @@ small{color:var(--muted)}
 <section class="right">
   <div class="ctl">
     <select id="mode"><option value="free">Analiz tahtası</option><option value="white">Bota karşı: beyazım</option><option value="black">Bota karşı: siyahım</option></select>
-    <select id="level"><option value="0">Bot: kolay</option><option value="6">Bot: orta</option><option value="12">Bot: zor</option><option value="20">Bot: tam güç</option></select>
+    <select id="level"><option value="0">Bot: kolay</option><option value="6">Bot: orta</option><option value="12">Bot: zor</option><option value="20" selected>Bot: tam güç</option></select>
     <button id="new">Yeni oyun</button>
   </div>
   <label class="ctl"><input type="checkbox" id="hint" checked> En iyi hamleyi göster</label>
   <div id="info">Motor yükleniyor…</div>
+  <div id="lines"></div>
   <div class="ctl"><button id="review">Oyunu incele</button></div>
   <div id="moves"></div>
   <p><small>PGN yapıştır veya dosya seç</small></p>
@@ -65,7 +68,7 @@ small{color:var(--muted)}
 const $=id=>document.getElementById(id);
 const ENGINE='engine/stockfish-19-lite-single.js';
 const GLYPH={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
-let startFen=new Chess().fen(),moves=[],ply=0,sel=null,flipped=false,best=null,marks=[],summary='',gen=0,reviewing=false;
+let startFen=new Chess().fen(),moves=[],ply=0,sel=null,flipped=false,best=null,top3=[],marks=[],summary='',gen=0,reviewing=false;
 
 // Eski service worker eski sayfayı göstermesin
 if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r&&r.unregister()).catch(()=>{});
@@ -83,7 +86,12 @@ try{
     else if(s==='readyok')readyDone();
     else if(job&&s.startsWith('info')&&s.includes(' score ')&&!s.includes('bound')){
       const m=s.match(/score (cp|mate) (-?\d+)/);
-      if(m)job.score={type:m[1],v:+m[2]};
+      const k=+(s.match(/ multipv (\d+)/)||[0,1])[1],pv=s.match(/ pv (\S+)/),d=+(s.match(/ depth (\d+)/)||[0,0])[1];
+      if(m){
+        const sc={type:m[1],v:+m[2]};
+        if(k===1)job.score=sc;
+        if(pv){job.lines[k-1]={move:pv[1],score:sc,depth:d};if(job.show&&d>=8)job.show(job.lines)}
+      }
     }else if(job&&s.startsWith('bestmove')){
       const j=job;job=null;j.done({best:s.split(' ')[1],score:j.score});
     }
@@ -92,12 +100,13 @@ try{
 }catch(e){fail()}
 
 // Aramalar sırayla çalışır; eskiyen istek atlanır
-function search(fen,depth,skill,token){
+function search(fen,depth,skill,token,multi=1,show){
   const p=chain.then(async()=>{
     await ready;
     if(token!==gen)return null;
     return new Promise(done=>{
-      job={done,score:{type:'cp',v:0}};
+      job={done,score:{type:'cp',v:0},lines:[],show:show&&(l=>{if(token===gen)show(l)})};
+      engine.postMessage('setoption name MultiPV value '+multi);
       engine.postMessage('setoption name Skill Level value '+skill);
       engine.postMessage('position fen '+fen);
       engine.postMessage('go depth '+depth);
@@ -105,7 +114,7 @@ function search(fen,depth,skill,token){
   });
   chain=p;return p;
 }
-function cancel(){gen++;best=null;reviewing=false;if(job)engine.postMessage('stop')}
+function cancel(){gen++;best=null;top3=[];$('lines').textContent='';reviewing=false;if(job)engine.postMessage('stop')}
 
 // --- Oyun ---
 function gameAt(n){const g=new Chess(startFen);moves.slice(0,n).forEach(m=>g.move(m));return g}
@@ -129,17 +138,24 @@ async function update(){
   if(g.game_over()){$('info').textContent=over(g);return}
   if(botTurn(g)&&ply===moves.length){
     $('info').textContent='Bot düşünüyor…';
-    const r=await search(g.fen(),12,+$('level').value,token);
+    const r=await search(g.fen(),16,+$('level').value,token);
     if(!r||token!==gen)return;
     moves.push({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});
     moves[ply].san=san(g,r.best);ply++;update();return;
   }
   if(!$('hint').checked){$('info').textContent='Sıra '+(g.turn()==='w'?'beyazda.':'siyahta.');return}
   $('info').textContent='Hesaplanıyor…';
-  const r=await search(g.fen(),15,20,token);
-  if(!r||token!==gen)return;
-  best=r.best;draw();
-  $('info').textContent='En iyi hamle: '+san(g,best)+'  |  Değerlendirme: '+fmt(white(r.score,g.turn()));
+  const show=lines=>{
+    top3=lines.filter(Boolean);best=top3[0].move;draw();
+    $('lines').textContent='';
+    top3.forEach((l,i)=>{
+      const d=document.createElement('div');
+      d.textContent=(i+1)+'. '+san(g,l.move)+'   '+fmt(white(l.score,g.turn()));
+      $('lines').append(d);
+    });
+    $('info').textContent='En iyi hamle: '+san(g,best)+' (derinlik '+top3[0].depth+')';
+  };
+  await search(g.fen(),20,20,token,3,show);
 }
 
 function play(from,to){
@@ -177,9 +193,9 @@ function draw(){
     $('board').append(b);
   }
   $('arrow').innerHTML='';
-  if(best&&$('hint').checked){
-    const[a,b]=xy(best),[c,d]=xy(best.slice(2,4));
-    $('arrow').innerHTML=`<g stroke="#e07a10" fill="#e07a10" opacity=".8"><line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke-width=".16" stroke-linecap="round"/><circle cx="${c}" cy="${d}" r=".22"/></g>`;
+  if($('hint').checked)for(let i=top3.length-1;i>=0;i--){
+    const m=top3[i].move,[a,b]=xy(m),[c,d]=xy(m.slice(2,4)),col=i?'#2f6fd6':'#e07a10';
+    $('arrow').innerHTML+=`<g stroke="${col}" fill="${col}" opacity="${[.9,.55,.35][i]}"><line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke-width="${i?.1:.18}" stroke-linecap="round"/><circle cx="${c}" cy="${d}" r="${i?.15:.23}"/></g>`;
   }
   $('moves').textContent='';
   moves.forEach((m,i)=>{
@@ -209,7 +225,7 @@ async function review(){
     const g=gameAt(i);
     if(g.game_over())evals.push({v:g.in_checkmate()?(g.turn()==='w'?-10000:10000):0});
     else{
-      const r=await search(g.fen(),13,20,token);
+      const r=await search(g.fen(),15,20,token);
       if(!r||token!==gen)return;
       evals.push({v:white(r.score,g.turn()),best:r.best});
     }
