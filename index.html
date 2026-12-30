@@ -33,6 +33,8 @@ textarea{width:100%;height:80px;background:var(--panel);border:1px solid #4b6356
 #moves button.on{background:#4b6356}
 .q2{color:#f2d24b}.q3{color:#ff9f43}.q4{color:#ff6b6b}.q0{color:#7ee08a}.q5{color:#c9a27a}
 small{color:var(--muted)}
+.sq{position:relative}
+.badge{position:absolute;top:2px;right:2px;z-index:2;min-width:42%;height:42%;border-radius:99px;display:flex;align-items:center;justify-content:center;font:700 min(3.2vw,3.2vh,18px) system-ui;color:#fff;text-shadow:none;box-shadow:0 1px 4px #0008}
 #bar{position:relative;height:22px;background:#111;border-radius:4px;overflow:hidden;margin-bottom:6px}
 #fill{position:absolute;inset:0 auto 0 0;width:50%;background:#eee;transition:width .3s}
 #barText{position:absolute;left:50%;transform:translateX(-50%);font-size:13px;line-height:22px;background:#000a;color:#fff;padding:0 8px;border-radius:4px}
@@ -178,6 +180,12 @@ async function update(){
   cancel();sel=null;
   const token=gen,g=gameAt(ply);
   draw();
+  if(ply&&!marks[ply-1]){
+    $('info').textContent='Hamle değerlendiriliyor…';
+    await grade(ply-1,token);
+    if(token!==gen)return;
+  }
+  if(marks[ply-1])$('info').textContent=marks[ply-1].text;
   if(g.game_over()){$('info').textContent=over(g);setBar(g.in_checkmate()?(g.turn()==='w'?-10000:10000):0);return}
   if(botTurn(g)&&ply===moves.length){
     $('info').textContent='Bot düşünüyor…';
@@ -212,7 +220,7 @@ function play(from,to){
   const m=g.move({from,to,promotion});
   if(!m)return;
   moves=moves.slice(0,ply);moves.push({from,to,promotion,san:m.san});ply++;
-  marks=[];summary='';update();
+  marks=marks.slice(0,ply-1);evalList=[];$('report').textContent='';summary='';update();
 }
 
 function tap(sq){
@@ -239,6 +247,14 @@ function draw(){
     b.textContent=p?GLYPH[p.type]+'\uFE0E':'';
     b.setAttribute('aria-label',s);
     b.onclick=()=>tap(s);
+    const mk=marks[ply-1];
+    if(mk&&last.to===s){
+      const tag=document.createElement('span');
+      tag.className='badge';
+      tag.textContent=['★','✓','?!','?','??','📖'][mk.q];
+      tag.style.background=['#3c9d4e','#6a8f5c','#c99a12','#e07b24','#d63a3a','#8d6e52'][mk.q];
+      b.append(tag);
+    }
     $('board').append(b);
   }
   $('arrow').innerHTML='';
@@ -279,6 +295,41 @@ const bookReady=Promise.all([...'abcde'].map(async c=>{
 let opening='',elo={};
 
 // --- İnceleme ---
+function judge(m,g,e,next){
+  const dir=g.turn()==='w'?1:-1;
+  const isBest=e.best===m.from+m.to+(m.promotion||'');
+  const drop=isBest?0:Math.max(0,winPct(e.v*dir)-winPct(next.v*dir));
+  const [q,sign,name]=isBest?[0,'★','En iyi hamle']:drop<5?[1,'','İyi hamle']:drop<10?[2,'?!','Küçük hata']:drop<20?[3,'?','Hata']:[4,'??','Büyük hata'];
+  const text=`${m.san}: ${name}. Değerlendirme ${fmt(next.v)}`+(isBest||!e.best?'':`. En iyisi ${san(g,e.best)} idi`);
+  return{isBest,drop,mark:{q,sign,text}};
+}
+const cache=new Map();
+async function evalPos(g,token){
+  if(g.game_over())return{v:g.in_checkmate()?(g.turn()==='w'?-10000:10000):0};
+  const key=$('engineSel').value+g.fen();
+  if(!cache.has(key)){
+    const res=await search(g.fen(),14,20,token);
+    if(!res||token!==gen)return null;
+    cache.set(key,{v:white(res.score,g.turn()),best:res.best});
+  }
+  return cache.get(key);
+}
+// Son hamlenin rozetini hesapla
+async function grade(i,token){
+  const m=moves[i],key=moves.slice(0,i+1).map(x=>x.san).join(' ');
+  if(startFen===new Chess().fen()&&book.has(key)){
+    marks[i]={q:5,sign:' 📖',text:`${m.san}: Kitap hamlesi. ${book.get(key)}`};
+  }else{
+    const g=gameAt(i),e=await evalPos(g,token);
+    if(!e)return;
+    const next=await evalPos(gameAt(i+1),token);
+    if(!next)return;
+    marks[i]=judge(m,g,e,next).mark;
+    setBar(next.v);
+  }
+  draw();
+}
+
 const winPct=v=>100/(1+Math.exp(-0.00368208*v));
 async function review(){
   if(!moves.length){$('info').textContent='Önce bir oyun oyna veya PGN yükle.';return}
@@ -301,9 +352,7 @@ async function review(){
   opening='';
   moves.forEach((m,i)=>{
     const g=gameAt(i),side=g.turn(),dir=side==='w'?1:-1,e=evals[i];
-    const isBest=e.best===m.from+m.to+(m.promotion||'');
-    const drop=isBest?0:Math.max(0,winPct(e.v*dir)-winPct(evals[i+1].v*dir));
-    const [q,sign,name]=isBest?[0,'★','En iyi hamle']:drop<5?[1,'','İyi hamle']:drop<10?[2,'?!','Küçük hata']:drop<20?[3,'?','Hata']:[4,'??','Büyük hata'];
+    const{isBest,drop,mark}=judge(m,g,e,evals[i+1]);
     line.push(m.san);
     const key=line.join(' ');
     inBook=inBook&&book.has(key);
@@ -314,7 +363,7 @@ async function review(){
     }
     loss[side].push(isBest?0:Math.max(0,(cap(e.v)-cap(evals[i+1].v))*dir));
     acc[side].push(Math.max(0,Math.min(100,103.17*Math.exp(-0.04354*drop)-3.17)));
-    marks[i]={q,sign,text:`${m.san}: ${name}. Değerlendirme ${fmt(evals[i+1].v)}`+(isBest?'':`. En iyisi ${san(g,e.best)} idi`)};
+    marks[i]=mark;
   });
   const avg=a=>a.length?(a.reduce((x,y)=>x+y)/a.length).toFixed(1):'-';
   summary=`İnceleme bitti. Yaklaşık doğruluk: beyaz %${avg(acc.w)}, siyah %${avg(acc.b)}. Ayrıntı için hamleye dokun.`;
