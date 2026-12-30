@@ -53,6 +53,11 @@ small{color:var(--muted)}
     <select id="level"><option value="0">Bot: kolay</option><option value="6">Bot: orta</option><option value="12">Bot: zor</option><option value="20" selected>Bot: tam güç</option></select>
     <button id="new">Yeni oyun</button>
   </div>
+  <div class="ctl">
+    <select id="engineSel"><option value="lite">Motor: küçük (hızlı)</option><option value="big">Motor: büyük (güçlü)</option></select>
+    <select id="depth"><option value="16">Derinlik 16</option><option value="20" selected>Derinlik 20</option><option value="24">Derinlik 24</option><option value="30">Derinlik 30 (yavaş)</option></select>
+  </div>
+  <label class="ctl" id="bigRow" hidden>stockfish-19-single.wasm dosyasını seç: <input type="file" id="bigFile" accept=".wasm"></label>
   <label class="ctl"><input type="checkbox" id="hint" checked> En iyi hamleyi göster</label>
   <div id="info">Motor yükleniyor…</div>
   <div id="lines"></div>
@@ -74,30 +79,57 @@ let startFen=new Chess().fen(),moves=[],ply=0,sel=null,flipped=false,best=null,t
 if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r&&r.unregister()).catch(()=>{});
 
 // --- Motor (UCI) ---
-let engine,job=null,chain=Promise.resolve(),readyDone;
-const ready=new Promise(r=>readyDone=r);
-function fail(){$('info').textContent='Motor açılamadı. engine klasöründe .js ve .wasm dosyalarının olduğunu ve sayfayı GitHub Pages adresinden açtığını kontrol et.'}
-try{
-  engine=new Worker(ENGINE);
-  engine.onerror=fail;
-  engine.onmessage=e=>{
-    const s=String(e.data);
-    if(s==='uciok')engine.postMessage('isready');
-    else if(s==='readyok')readyDone();
-    else if(job&&s.startsWith('info')&&s.includes(' score ')&&!s.includes('bound')){
-      const m=s.match(/score (cp|mate) (-?\d+)/);
-      const k=+(s.match(/ multipv (\d+)/)||[0,1])[1],pv=s.match(/ pv (\S+)/),d=+(s.match(/ depth (\d+)/)||[0,0])[1];
-      if(m){
-        const sc={type:m[1],v:+m[2]};
-        if(k===1)job.score=sc;
-        if(pv){job.lines[k-1]={move:pv[1],score:sc,depth:d};if(job.show&&d>=8)job.show(job.lines)}
-      }
-    }else if(job&&s.startsWith('bestmove')){
-      const j=job;job=null;j.done({best:s.split(' ')[1],score:j.score});
-    }
+let engine,job=null,chain=Promise.resolve(),readyDone,ready;
+const BIG='engine/stockfish-19-single.js';
+function fail(){$('info').textContent='Motor açılamadı. engine klasöründeki dosyaları kontrol et ve sayfayı GitHub Pages adresinden aç.'}
+function startEngine(url){
+  cancel();
+  if(engine)engine.terminate();
+  job=null;chain=Promise.resolve();
+  ready=new Promise(r=>readyDone=r);
+  $('info').textContent='Motor yükleniyor…';
+  const broken=()=>{
+    if(!url.startsWith(BIG))return fail();
+    $('engineSel').value='lite';$('bigRow').hidden=true;startEngine(ENGINE);
+    alert('Büyük motor açılamadı, küçük motora dönüldü. stockfish-19-single.js dosyası engine klasöründe mi?');
   };
-  engine.postMessage('uci');
-}catch(e){fail()}
+  try{
+    const w=engine=new Worker(url);
+    w.onerror=broken;
+    w.onmessage=e=>{
+      if(w!==engine)return;
+      const s=String(e.data);
+      if(s==='uciok')w.postMessage('isready');
+      else if(s==='readyok'){readyDone();if(!reviewing)update()}
+      else if(job&&s.startsWith('info')&&s.includes(' score ')&&!s.includes('bound')){
+        const m=s.match(/score (cp|mate) (-?\d+)/);
+        const k=+(s.match(/ multipv (\d+)/)||[0,1])[1],pv=s.match(/ pv (\S+)/),d=+(s.match(/ depth (\d+)/)||[0,0])[1];
+        if(m){
+          const sc={type:m[1],v:+m[2]};
+          if(k===1)job.score=sc;
+          if(pv){job.lines[k-1]={move:pv[1],score:sc,depth:d};if(job.show&&d>=8)job.show(job.lines)}
+        }
+      }else if(job&&s.startsWith('bestmove')){
+        const j=job;job=null;j.done({best:s.split(' ')[1],score:j.score});
+      }
+    };
+    w.postMessage('uci');
+  }catch(e){broken()}
+}
+
+// Büyük motorun .wasm dosyası cihazda saklanır
+const KEY='big.wasm';
+function startBig(blob){
+  const u=URL.createObjectURL(new Blob([blob],{type:'application/wasm'}));
+  startEngine(BIG+'#'+encodeURIComponent(u));
+}
+async function chooseEngine(){
+  const big=$('engineSel').value==='big';
+  $('bigRow').hidden=!big;
+  if(!big)return startEngine(ENGINE);
+  try{const hit=await(await caches.open('sf-big')).match(KEY);if(hit)return startBig(await hit.blob())}catch(e){}
+  $('info').textContent='Büyük motor için .wasm dosyasını seç (bir kez yeterli).';
+}
 
 // Aramalar sırayla çalışır; eskiyen istek atlanır
 function search(fen,depth,skill,token,multi=1,show){
@@ -150,12 +182,12 @@ async function update(){
     $('lines').textContent='';
     top3.forEach((l,i)=>{
       const d=document.createElement('div');
-      d.textContent=(i+1)+'. '+san(g,l.move)+'   '+fmt(white(l.score,g.turn()));
+      d.textContent=(i+1)+'. '+san(g,l.move)+'   '+fmt(white(l.score,g.turn()))+'   (derinlik '+l.depth+')';
       $('lines').append(d);
     });
     $('info').textContent='En iyi hamle: '+san(g,best)+' (derinlik '+top3[0].depth+')';
   };
-  await search(g.fen(),20,20,token,3,show);
+  await search(g.fen(),+$('depth').value,20,token,3,show);
 }
 
 function play(from,to){
@@ -265,7 +297,14 @@ $('next').onclick=()=>go(ply+1);
 $('end').onclick=()=>go(moves.length);
 $('flip').onclick=()=>{flipped=!flipped;draw()};
 draw();
-ready.then(()=>{if(!reviewing)update()});
+$('engineSel').onchange=chooseEngine;
+$('depth').onchange=()=>{if(!reviewing)update()};
+$('bigFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{await(await caches.open('sf-big')).put(KEY,new Response(f))}catch(err){}
+  startBig(f);
+};
+startEngine(ENGINE);
 </script>
 </body>
 </html>
