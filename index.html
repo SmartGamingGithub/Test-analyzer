@@ -31,7 +31,7 @@ textarea{width:100%;height:80px;background:var(--panel);border:1px solid #4b6356
 #moves{max-height:240px;overflow:auto;display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 #moves button{background:none;border:0;padding:4px 6px;border-radius:4px}
 #moves button.on{background:#4b6356}
-.q2{color:#f2d24b}.q3{color:#ff9f43}.q4{color:#ff6b6b}.q0{color:#7ee08a}
+.q2{color:#f2d24b}.q3{color:#ff9f43}.q4{color:#ff6b6b}.q0{color:#7ee08a}.q5{color:#c9a27a}
 small{color:var(--muted)}
 #bar{position:relative;height:22px;background:#111;border-radius:4px;overflow:hidden;margin-bottom:6px}
 #fill{position:absolute;inset:0 auto 0 0;width:50%;background:#eee;transition:width .3s}
@@ -263,6 +263,21 @@ function go(n){
   if(marks[ply-1])$('info').textContent=marks[ply-1].text;
 }
 
+// --- Açılış kitabı (lichess chess-openings) ---
+const book=new Map();
+const bookReady=Promise.all([...'abcde'].map(async c=>{
+  const res=await fetch(`https://raw.githubusercontent.com/lichess-org/chess-openings/master/${c}.tsv`);
+  if(!res.ok)return;
+  (await res.text()).split('\n').slice(1).forEach(row=>{
+    const[,name,pgn]=row.trim().split('\t');
+    if(!pgn)return;
+    const t=pgn.split(' ').filter(x=>!/^\d+\./.test(x));
+    t.forEach((_,i)=>{const k=t.slice(0,i+1).join(' ');if(!book.has(k))book.set(k,'')});
+    book.set(t.join(' '),name);
+  });
+})).catch(()=>{});
+let opening='',elo={};
+
 // --- İnceleme ---
 const winPct=v=>100/(1+Math.exp(-0.00368208*v));
 async function review(){
@@ -279,28 +294,46 @@ async function review(){
       evals.push({v:white(r.score,g.turn()),best:r.best});
     }
   }
-  const acc={w:[],b:[]};
+  await bookReady;
+  if(token!==gen)return;
+  const acc={w:[],b:[]},loss={w:[],b:[]},cap=v=>Math.max(-1000,Math.min(1000,v));
+  let inBook=startFen===new Chess().fen(),line=[];
+  opening='';
   moves.forEach((m,i)=>{
     const g=gameAt(i),side=g.turn(),dir=side==='w'?1:-1,e=evals[i];
     const isBest=e.best===m.from+m.to+(m.promotion||'');
     const drop=isBest?0:Math.max(0,winPct(e.v*dir)-winPct(evals[i+1].v*dir));
     const [q,sign,name]=isBest?[0,'★','En iyi hamle']:drop<5?[1,'','İyi hamle']:drop<10?[2,'?!','Küçük hata']:drop<20?[3,'?','Hata']:[4,'??','Büyük hata'];
+    line.push(m.san);
+    const key=line.join(' ');
+    inBook=inBook&&book.has(key);
+    if(inBook){
+      if(book.get(key))opening=book.get(key);
+      marks[i]={q:5,sign:' 📖',text:`${m.san}: Kitap hamlesi. ${opening}`};
+      return;
+    }
+    loss[side].push(isBest?0:Math.max(0,(cap(e.v)-cap(evals[i+1].v))*dir));
     acc[side].push(Math.max(0,Math.min(100,103.17*Math.exp(-0.04354*drop)-3.17)));
     marks[i]={q,sign,text:`${m.san}: ${name}. Değerlendirme ${fmt(evals[i+1].v)}`+(isBest?'':`. En iyisi ${san(g,e.best)} idi`)};
   });
   const avg=a=>a.length?(a.reduce((x,y)=>x+y)/a.length).toFixed(1):'-';
   summary=`İnceleme bitti. Yaklaşık doğruluk: beyaz %${avg(acc.w)}, siyah %${avg(acc.b)}. Ayrıntı için hamleye dokun.`;
   reviewing=false;evalList=evals;draw();$('info').textContent=summary;
-  report(acc);
+  report(loss);
 }
 
-function report(acc){
-  const names=['★ En iyi','İyi','?! Küçük hata','? Hata','?? Büyük hata'];
+function report(loss){
+  // Kabaca tahmin: ortalama santipiyon kaybından
+  const rating=a=>a.length<10?'-':Math.max(100,Math.round(3100*Math.exp(-0.01*a.reduce((x,y)=>x+y)/a.length)/50)*50);
+  const names=['★ En iyi','İyi','?! Küçük hata','? Hata','?? Büyük hata','📖 Kitap'];
   const count=(q,side)=>marks.filter((m,i)=>m.q===q&&gameAt(i).turn()===side).length;
   const n=moves.length,pts=evalList.map((e,i)=>(i/n*300).toFixed(1)+','+(100-winPct(e.v)).toFixed(1)).join(' ');
   $('report').innerHTML='<table><tr><th></th><th>Beyaz</th><th>Siyah</th></tr>'+
     names.map((t,q)=>`<tr><td class="q${q}">${t}</td><td>${count(q,'w')}</td><td>${count(q,'b')}</td></tr>`).join('')+
-    `</table><svg viewBox="0 0 300 100" preserveAspectRatio="none"><polygon fill="#ddd" points="0,100 ${pts} 300,100"/><line x1="0" y1="50" x2="300" y2="50" stroke="#e07a10"/></svg><small>Grafikte beyaz alan büyüdükçe beyaz önde. Dokunarak o hamleye git.</small>`;
+    `<tr><td>Tahmini oyun ratingi</td><td><b>${rating(loss.w)}</b></td><td><b>${rating(loss.b)}</b></td></tr>`+
+    (elo.w||elo.b?`<tr><td>Hesap ratingi</td><td>${+elo.w||'-'}</td><td>${+elo.b||'-'}</td></tr>`:'')+
+    `</table><p id="opening"></p><svg viewBox="0 0 300 100" preserveAspectRatio="none"><polygon fill="#ddd" points="0,100 ${pts} 300,100"/><line x1="0" y1="50" x2="300" y2="50" stroke="#e07a10"/></svg><small>Grafikte beyaz alan büyüdükçe beyaz önde. Dokunarak o hamleye git.</small>`;
+  $('opening').textContent=opening?'Açılış: '+opening:(book.size?'':'Açılış kitabı yüklenemedi.');
   $('report').querySelector('svg').onclick=e=>{
     const b=e.currentTarget.getBoundingClientRect();
     go(Math.round((e.clientX-b.left)/b.width*n));
@@ -336,12 +369,13 @@ async function fetchGames(){
   }catch(e){box.textContent=e.message==='404'?'Bu kullanıcı bulunamadı.':'Oyunlar alınamadı. İnternetini kontrol edip tekrar dene.'}
 }
 
-function reset(){cancel();startFen=new Chess().fen();moves=[];ply=0;marks=[];flipped=$('mode').value==='black';update()}
+function reset(){elo={};cancel();startFen=new Chess().fen();moves=[];ply=0;marks=[];flipped=$('mode').value==='black';update()}
 function loadPgn(){
   const g=new Chess();
   if(!g.load_pgn($('pgn').value.trim(),{sloppy:true})||!g.history().length){$('info').textContent='PGN okunamadı. Metnin tamamını yapıştırdığından emin ol.';return}
   cancel();
   startFen=g.header().FEN||new Chess().fen();
+  elo={w:g.header().WhiteElo,b:g.header().BlackElo};
   moves=g.history({verbose:true}).map(m=>({from:m.from,to:m.to,promotion:m.promotion,san:m.san}));
   ply=0;marks=[];$('mode').value='free';update();
 }
